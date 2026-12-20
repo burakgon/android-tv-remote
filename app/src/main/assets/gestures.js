@@ -62,7 +62,10 @@ export class Touchpad {
     if (!distance && !this.previewing) return
     if (this.mode === 'pending' || this.mode === 'two') {
       const two = this.mode === 'two'
-      const slop = two ? 4 : 3.5
+      // Brief taps can roll a few pixels under the finger. Keep the smaller
+      // threshold for deliberate slow adjustments and preserve early previews.
+      const tapSlop = t - this.began <= 150 ? 6 : 3.5
+      const slop = two ? 4 : tapSlop
       if (distance <= slop) {
         // A small, reversible displacement keeps the pointer responsive while
         // the gesture could still be a tap. Offsets are relative to touch-down.

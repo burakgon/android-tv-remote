@@ -109,11 +109,22 @@ test('small previews never accumulate into the committed swipe', () => {
   pad.down(1, 0, 0, 0)
   pad.move(1, 1, 0, 10)
   pad.move(1, 2, 0, 20)
-  pad.move(1, 4, 0, 40)
+  pad.move(1, 7, 0, 40)
   pad.up(1, 50)
   const direct = remote()
   direct.pad.down(1, 0, 0, 0)
-  direct.pad.move(1, 4, 0, 40)
+  direct.pad.move(1, 7, 0, 40)
   direct.pad.up(1, 50)
   assert.deepEqual(packets.filter(packet => !packet.preview), direct.packets)
+})
+
+test('a short tap tolerates six CSS pixels of finger drift without moving the click target', () => {
+  for (const distance of [4, 5, 6]) {
+    const { pad, packets } = remote()
+    pad.down(1, 100, 100, 0)
+    pad.move(1, 100 + distance / 2, 100, 48)
+    pad.move(1, 100 + distance, 100, 92)
+    pad.up(1, 115)
+    assert.deepEqual(packets.filter(p => !p.preview), [{ type: 'tap' }])
+  }
 })

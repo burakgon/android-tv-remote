@@ -2,7 +2,7 @@
 
 A touchpad for Android displays that runs in your phone’s browser. Glide serves the remote from the display itself. After setup, you can turn off your computer and disconnect ADB.
 
-[Download the signed APK](https://github.com/burakgon/android-tv-remote/releases/latest/download/Glide-1.0.1.apk) · [Releases](https://github.com/burakgon/android-tv-remote/releases)
+[Download the signed APK](https://github.com/burakgon/android-tv-remote/releases/latest/download/Glide-1.0.2.apk) · [Releases](https://github.com/burakgon/android-tv-remote/releases)
 
 <p align="center">
   <img src="docs/touchpad.png" width="31%" alt="Glide touchpad with Android navigation and media buttons">
@@ -25,7 +25,7 @@ Glide needs Android 11 or newer, a browser with Pointer Events and WebSockets, a
 If you have no remote, use a computer already authorized for debugging on the display. From this repository, with Android platform tools on your PATH, run the following command with the path to the downloaded APK.
 
 ```sh
-./scripts/install.sh ~/Downloads/Glide-1.0.1.apk
+./scripts/install.sh ~/Downloads/Glide-1.0.2.apk
 ```
 
 The script installs the app, opens setup, enables Glide Keyboard and adds Glide to the enabled accessibility services. It preserves other enabled services. Set `ANDROID_SERIAL` first if more than one device is connected.
@@ -80,3 +80,7 @@ node --test tests/*.test.mjs
 The default install command uses the debug APK. A debug build cannot update a release installation signed by another key. Use a separate test device or emulator to keep your existing pairing.
 
 The Android app is written in Kotlin. The Ktor server and WebSocket endpoint live in `RemoteServer.kt`. `RemoteService.kt` manages browser sessions, the pointer and the input method. The standalone browser UI and touch gesture recognizer are in [assets](app/src/main/assets).
+
+### Check taps on a device
+
+Before releasing a change to the pointer, test a tap in **another app** with the cursor visible. Android can accept touches inside Glide and block them over other apps. [The device test](tests/android-tap.mjs) uses a search field in Android Settings. It requires a test display with a search box on the Display settings page and Glide Keyboard enabled. See the file header for setup.

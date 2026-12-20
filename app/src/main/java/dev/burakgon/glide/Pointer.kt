@@ -5,15 +5,20 @@ import android.accessibilityservice.GestureDescription
 import android.accessibilityservice.GestureDescription.StrokeDescription
 import android.graphics.*
 import android.os.SystemClock
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import kotlin.math.*
+import android.widget.FrameLayout
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
 
-/** A non-interactive surface. Only the small region around the pointer gets drawn. */
+/**
+ * One non-touchable accessibility window. A separate SurfaceControl above it can
+ * cause Android to reject touches to other apps as occluded, even for a tiny cursor.
+ */
 @Suppress("ViewConstructor") // Created by RemoteService, never inflated.
-class Pointer(private val service: AccessibilityService) : View(service) {
+class Pointer(private val service: AccessibilityService) : FrameLayout(service) {
     private val windows = service.getSystemService(WindowManager::class.java)
     private val arrow = Path().apply {
         moveTo(0f, 0f); lineTo(6f, 25f); lineTo(12f, 16f); lineTo(23f, 15f); close()
@@ -26,10 +31,27 @@ class Pointer(private val service: AccessibilityService) : View(service) {
     private var lastMove = 0L
     private var lastTap = -1000L
     private var visible = false
-    private var cursor: CursorLayer? = null
     private var scale = 1f
+    private var radius = 0
     private var paintedDrag = false
     private var animatingTap = false
+    // Translating a child View reuses its display list for ordinary motion.
+    private val glyph = object : View(service) {
+        override fun onDraw(canvas: Canvas) {
+            canvas.translate(radius.toFloat(), radius.toFloat())
+            drawGlyph(canvas, SystemClock.uptimeMillis() - lastTap)
+        }
+    }.apply {
+        visibility = INVISIBLE
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    init {
+        // Gesture coordinates always start at the physical top-left.
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        addView(glyph, LayoutParams(1, 1, Gravity.TOP or Gravity.START))
+    }
+
     private val animate = Runnable { update() }
     private val fade = Runnable { update() }
 
@@ -56,33 +78,10 @@ class Pointer(private val service: AccessibilityService) : View(service) {
         targetX = w / 2f
         targetY = h / 2f
         scale = (max(w, h) / 1100f).coerceAtLeast(1f)
-        discardLayer()
-    }
-
-    // Android can attach the same view to a new window without a size change.
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        super.onLayout(changed, left, top, right, bottom)
-        if (cursor != null) return
-        if (Build.VERSION.SDK_INT >= 33) {
-            try {
-                cursor = rootSurfaceControl?.let { CursorLayer.create(it, scale) }
-                cursor?.paint { drawGlyph(it, 255, 300) }
-                paintedDrag = dragging
-            } catch (_: RuntimeException) {
-                discardLayer()
-            }
-        }
+        radius = ceil(34 * scale).toInt()
+        glyph.layoutParams = LayoutParams(radius * 2, radius * 2, Gravity.TOP or Gravity.START)
+        glyph.invalidate()
         if (visible) update()
-    }
-
-    private fun discardLayer() {
-        cursor?.close()
-        cursor = null
-    }
-
-    override fun onDetachedFromWindow() {
-        discardLayer()
-        super.onDetachedFromWindow()
     }
 
     private fun show(offsetX: Float = 0f, offsetY: Float = 0f) {
@@ -114,34 +113,19 @@ class Pointer(private val service: AccessibilityService) : View(service) {
             if (age < 300 || (!dragging && remaining <= 250)) postOnAnimation(animate)
             else if (!dragging) postDelayed(fade, remaining - 249)
         }
-        val layer = cursor
-        if (layer != null) {
-            try {
-                if (paintedDrag != dragging || age < 300 || animatingTap) {
-                    layer.paint { drawGlyph(it, 255, age) }
-                    paintedDrag = dragging
-                    animatingTap = age < 300
-                }
-                layer.move(targetX + previewX, targetY + previewY, alpha)
-                return
-            } catch (_: RuntimeException) {
-                discardLayer()
-            }
+        glyph.visibility = if (visible) VISIBLE else INVISIBLE
+        if (!visible) return
+        glyph.translationX = targetX + previewX - radius
+        glyph.translationY = targetY + previewY - radius
+        glyph.alpha = alpha
+        if (paintedDrag != dragging || age < 300 || animatingTap) {
+            glyph.invalidate()
+            paintedDrag = dragging
+            animatingTap = age < 300
         }
-        invalidate()
     }
 
-    // Android 11–12 and devices where a separate compositor layer is unavailable.
-    override fun onDraw(canvas: Canvas) {
-        if (!visible || cursor != null) return
-        val now = SystemClock.uptimeMillis()
-        val remaining = lastMove + 4200 - now
-        val opacity = if (dragging) 255 else (remaining * 255 / 250).coerceIn(0, 255).toInt()
-        canvas.translate(targetX + previewX, targetY + previewY)
-        drawGlyph(canvas, opacity, now - lastTap)
-    }
-
-    private fun drawGlyph(canvas: Canvas, opacity: Int, age: Long) {
+    private fun drawGlyph(canvas: Canvas, age: Long) {
         canvas.scale(scale, scale)
         if (age < 300) {
             paint.style = Paint.Style.STROKE
@@ -153,11 +137,9 @@ class Pointer(private val service: AccessibilityService) : View(service) {
         paint.style = Paint.Style.STROKE
         paint.color = Color.BLACK
         paint.strokeWidth = 3.4f
-        paint.alpha = opacity
         canvas.drawPath(arrow, paint)
         paint.style = Paint.Style.FILL_AND_STROKE
         paint.color = if (dragging) 0xffd2ff75.toInt() else Color.WHITE
-        paint.alpha = opacity
         paint.strokeWidth = 1.1f
         canvas.drawPath(arrow, paint)
     }
