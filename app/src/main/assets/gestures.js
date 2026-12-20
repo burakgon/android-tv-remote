@@ -12,6 +12,8 @@ export class Touchpad {
   reset() {
     clearTimeout(this.timer)
     if (this.mode === 'scroll' || this.mode === 'drag') this.send('release')
+    if (this.previewing) this.send('move', { x: 0, y: 0, preview: true })
+    this.previewing = false
     this.mode = 'idle'
     this.points.clear()
   }
@@ -30,18 +32,21 @@ export class Touchpad {
     clearTimeout(this.timer)
     if (this.points.size === 1) {
       this.mode = 'pending'
-      this.start = this.last = { x, y }
+      this.last = { x, y }
       this.began = this.time = t
       this.velocity = 0
       this.timer = setTimeout(() => {
         if (this.mode !== 'pending') return
+        this.previewing = false
         this.mode = 'drag'
         this.send('drag')
         this.feedback('drag')
       }, this.holdMs)
     } else if (this.points.size === 2 && this.mode !== 'drag') {
+      if (this.previewing) this.send('move', { x: 0, y: 0, preview: true })
+      this.previewing = false
       this.mode = 'two'
-      this.start = this.last = this.center()
+      this.last = this.center()
     } else {
       this.reset()
     }
@@ -54,18 +59,29 @@ export class Touchpad {
     let dx = p.x - this.last.x
     let dy = p.y - this.last.y
     const distance = Math.hypot(dx, dy)
-    if (!distance) return
+    if (!distance && !this.previewing) return
     if (this.mode === 'pending' || this.mode === 'two') {
       const two = this.mode === 'two'
       const slop = two ? 4 : 3.5
-      if (Math.hypot(p.x - this.start.x, p.y - this.start.y) <= slop) return
+      if (distance <= slop) {
+        // A small, reversible displacement keeps the pointer responsive while
+        // the gesture could still be a tap. Offsets are relative to touch-down.
+        if (!two && (distance >= 0.8 || this.previewing)) {
+          const gain = 0.24 * this.speed()
+          this.send('move', { x: dx * gain, y: dy * gain, preview: true })
+          this.previewing = true
+        }
+        return
+      }
+      this.previewing = false
       this.mode = two ? 'scroll' : 'move'
       clearTimeout(this.timer)
-      // Ease out of the tap dead zone without a jump.
-      const ratio = Math.max(0, 1 - slop / distance)
-      dx *= ratio
-      dy *= ratio
-      if (two) this.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      if (two) {
+        const ratio = 1 - slop / distance
+        dx *= ratio
+        dy *= ratio
+        this.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      }
     }
     if (this.mode === 'scroll') {
       this.send('scroll', { x: this.axis === 'x' ? dx : 0, y: this.axis === 'y' ? dy : 0 })
@@ -83,6 +99,7 @@ export class Touchpad {
   up(id, t) {
     if (!this.points.has(id)) return
     if (this.mode === 'pending') {
+      this.previewing = false
       this.send('tap')
       this.feedback('tap')
     } else if (this.mode === 'two' && t - this.began < 340) {

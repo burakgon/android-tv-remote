@@ -2,7 +2,7 @@
 
 A touchpad for Android displays that runs in your phone’s browser. Glide serves the remote from the display itself. After setup, you can turn off your computer and disconnect ADB.
 
-[Download the signed APK](https://github.com/burakgon/android-tv-remote/releases/latest/download/Glide-1.0.0.apk) · [Releases](https://github.com/burakgon/android-tv-remote/releases)
+[Download the signed APK](https://github.com/burakgon/android-tv-remote/releases/latest/download/Glide-1.0.1.apk) · [Releases](https://github.com/burakgon/android-tv-remote/releases)
 
 <p align="center">
   <img src="docs/touchpad.png" width="31%" alt="Glide touchpad with Android navigation and media buttons">
@@ -25,7 +25,7 @@ Glide needs Android 11 or newer, a browser with Pointer Events and WebSockets, a
 If you have no remote, use a computer already authorized for debugging on the display. From this repository, with Android platform tools on your PATH, run the following command with the path to the downloaded APK.
 
 ```sh
-./scripts/install.sh ~/Downloads/Glide-1.0.0.apk
+./scripts/install.sh ~/Downloads/Glide-1.0.1.apk
 ```
 
 The script installs the app, opens setup, enables Glide Keyboard and adds Glide to the enabled accessibility services. It preserves other enabled services. Set `ANDROID_SERIAL` first if more than one device is connected.

@@ -143,29 +143,26 @@ function mode(arrows) {
 $('#pointerMode').onclick = () => mode(false)
 $('#keysMode').onclick = () => mode(true)
 
-// Coalesce only adjacent motion packets. Flush before button transitions so the
-// display always clicks at the final position, even on high refresh rate phones.
-let pending, frame, lastMotion = -Infinity
+// Combine samples from a single pointer event, then send before the next
+// animation frame. Preview positions replace each other, committed deltas add.
+let pending
 function flush() {
-  cancelAnimationFrame(frame)
-  if (pending) {
-    send(pending.type, { x: pending.x, y: pending.y })
-    lastMotion = performance.now()
-    pending = null
-  }
+  if (!pending) return
+  send(pending.type, pending.data)
+  pending = null
 }
 function transmit(type, data) {
+  if (type !== 'move' && type !== 'scroll') {
+    flush()
+    send(type, data)
+    return
+  }
   if (pending && pending.type !== type) flush()
-  if (type === 'move' || type === 'scroll') {
-    if (!pending) {
-      pending = { type, x: 0, y: 0 }
-      frame = requestAnimationFrame(flush)
-    }
-    pending.x += data.x
-    pending.y += data.y
-    // Don't add a frame of latency on initial movement or a slow renderer.
-    if (performance.now() - lastMotion >= 14) flush()
-  } else send(type, data)
+  if (!pending) queueMicrotask(flush)
+  if (pending && !pending.data.preview && !data.preview) {
+    pending.data.x += data.x
+    pending.data.y += data.y
+  } else pending = { type, data }
 }
 const touch = new Touchpad(transmit, action => {
   pulse(action === 'drag' ? 20 : 10)
@@ -196,6 +193,7 @@ pad.onpointermove = event => {
   for (const e of events?.length ? events : [event]) {
     touch.move(e.pointerId, e.clientX, e.clientY, e.timeStamp)
   }
+  flush()
   showFinger()
 }
 pad.onpointerup = e => {

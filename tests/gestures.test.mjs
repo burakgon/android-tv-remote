@@ -13,6 +13,7 @@ test('finger jitter stays a click, swipes never click', () => {
   pad.down(1, 25, 30, 0)
   pad.move(1, 23, 32, 20)
   pad.up(1, 60)
+  assert.deepEqual(packets.shift(), { type: 'move', x: -0.48, y: 0.48, preview: true })
   assert.deepEqual(packets, [{ type: 'tap' }])
   pad.down(1, 25, 30, 90)
   pad.move(1, 44, 44, 130)
@@ -74,4 +75,45 @@ test('cancelling before the threshold cannot generate a ghost tap or hold', asyn
   await new Promise(resolve => setTimeout(resolve, 16))
   pad.up(1, 100)
   assert.deepEqual(packets, [])
+})
+
+test('precision motion produces a nonzero packet within 25 ms at 60 and 120 Hz', () => {
+  for (const hz of [60, 120]) {
+    const { pad, packets } = remote()
+    pad.down(1, 0, 0, 0)
+    for (let n = 1; n <= 25 * hz / 1000; ++n) {
+      const t = 1000 * n / hz
+      pad.move(1, 0.1 * t, 0, t)
+    }
+    pad.reset()
+    assert.ok(packets.some(p => p.type === 'move' && p.x > 0 && p.preview), hz + ' Hz')
+  }
+})
+
+test('cancel or adding a second finger clears any provisional offset', () => {
+  for (const cancel of [true, false]) {
+    const { pad, packets } = remote()
+    pad.down(1, 0, 0, 0)
+    pad.move(1, 2, 0, 15)
+    if (!cancel) pad.down(2, 20, 0, 21)
+    pad.reset()
+    assert.deepEqual(packets, [
+      { type: 'move', x: 0.48, y: 0, preview: true },
+      { type: 'move', x: 0, y: 0, preview: true }
+    ])
+  }
+})
+
+test('small previews never accumulate into the committed swipe', () => {
+  const { pad, packets } = remote()
+  pad.down(1, 0, 0, 0)
+  pad.move(1, 1, 0, 10)
+  pad.move(1, 2, 0, 20)
+  pad.move(1, 4, 0, 40)
+  pad.up(1, 50)
+  const direct = remote()
+  direct.pad.down(1, 0, 0, 0)
+  direct.pad.move(1, 4, 0, 40)
+  direct.pad.up(1, 50)
+  assert.deepEqual(packets.filter(packet => !packet.preview), direct.packets)
 })

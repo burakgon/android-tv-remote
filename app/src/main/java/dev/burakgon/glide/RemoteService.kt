@@ -140,7 +140,7 @@ class RemoteService : AccessibilityService() {
         owner = session
         if (type == "move" && !power.isInteractive) wake()
         when (type) {
-            "move" -> pointer.move(delta("x"), delta("y"))
+            "move" -> pointer.move(delta("x"), delta("y"), message.optBoolean("preview"))
             "scroll" -> pointer.scroll(delta("x"), delta("y"))
             "tap" -> pointer.click()
             "drag" -> pointer.drag()
