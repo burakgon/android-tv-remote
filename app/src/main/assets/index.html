@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Glide</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="remote.css">
+  <script type="module" src="remote.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="cursor" viewBox="0 0 24 24"><path d="M3 3 21 10 13.5 13.5 10 21Z"/></symbol>
+    <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5.5 9h.01M10 9h.01M14 9h.01M18.5 9h.01M5.5 12h.01M10 12h.01M14 12h.01M18.5 12h.01M8 15.2h8"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><path stroke-width="3.7" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+    <symbol id="arrows" viewBox="0 0 24 24"><path d="m9 5 3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/><circle cx="12" cy="12" r="2.4"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M4 10.6 17 3a1.6 1.6 0 0 1 2.4 1.4v15.2A1.6 1.6 0 0 1 17 21L4 13.4a1.6 1.6 0 0 1 0-2.8Z"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
+    <symbol id="recents" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h3l6-5v16l-6-5H3zM16 9a4.5 4.5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke-width="1.3" d="M3 5.5v13L13 12Z"/><path stroke-width="2.5" d="M16 6v12M21 6v12"/></symbol>
+    <symbol id="skip" viewBox="0 0 24 24"><path d="m5 5 10 7-10 7ZM18 5v14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="enter" viewBox="0 0 24 24"><path d="M20 5v10H4m5-5-5 5 5 5"/></symbol>
+    <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v9M7 5a9 9 0 1 0 10 0"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0q0 4 2 7H3q2-3 2-7M10 20q2 3 4 0"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></symbol>
+  </svg>
+  <section id="pair" hidden>
+    <form id="link">
+      <img src="icon.svg" width="68" height="68" alt="">
+      <h1>Pair with Glide</h1>
+      <p>Open Glide on your display and enter the six-digit code.</p>
+      <input id="code" aria-label="Pairing code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required placeholder="000000">
+      <button class="accent" id="pairButton">Connect</button>
+      <p id="status" role="status"></p>
+    </form>
+  </section>
+  <main hidden>
+    <header>
+      <div class="brand">
+        <h1>Glide</h1>
+        <div class="device"><i></i><span id="name" role="status">Connecting…</span></div>
+      </div>
+      <button id="type" aria-label="Keyboard"><svg><use href="#keyboard"/></svg></button>
+      <button id="options" aria-label="More controls"><svg><use href="#more"/></svg></button>
+    </header>
+
+    <section id="surface" aria-label="Navigation">
+      <div id="pad" role="button" aria-label="Touchpad. Slide to move, tap to click, hold to drag, two fingers to scroll." tabindex="0">
+        <div class="corners"></div>
+        <div id="aim"><svg><use href="#cursor"/></svg></div>
+        <div id="finger"></div>
+      </div>
+      <div id="dpad" hidden>
+        <div class="wheel">
+          <button aria-label="Up" data-key="up" data-repeat><svg><use href="#chevron"/></svg></button>
+          <button aria-label="Left" data-key="left" data-repeat><svg><use href="#chevron"/></svg></button>
+          <button class="accent" data-key="ok">OK</button>
+          <button aria-label="Right" data-key="right" data-repeat><svg><use href="#chevron"/></svg></button>
+          <button aria-label="Down" data-key="down" data-repeat><svg><use href="#chevron"/></svg></button>
+        </div>
+      </div>
+      <div id="switch">
+        <button id="pointerMode" aria-pressed="true"><svg><use href="#cursor"/></svg>Touchpad</button>
+        <button id="keysMode" aria-pressed="false"><svg><use href="#arrows"/></svg>D-pad</button>
+      </div>
+    </section>
+
+    <section id="keys" aria-label="Android controls">
+      <nav class="strip">
+        <button aria-label="Back" data-key="back"><svg><use href="#back"/></svg></button>
+        <button aria-label="Home" data-key="home"><svg><use href="#home"/></svg></button>
+        <button aria-label="Recent apps" data-key="recents"><svg><use href="#recents"/></svg></button>
+      </nav>
+      <div class="media">
+        <div class="strip volume">
+          <button aria-label="Volume down" data-key="quieter" data-repeat><svg><use href="#minus"/></svg></button>
+          <button aria-label="Mute or unmute" data-key="mute"><svg><use href="#speaker"/></svg></button>
+          <button aria-label="Volume up" data-key="louder" data-repeat><svg><use href="#plus"/></svg></button>
+        </div>
+        <button class="accent" data-key="play" aria-label="Play or pause"><svg><use href="#play"/></svg></button>
+      </div>
+    </section>
+    <div id="typing" hidden>
+      <button id="dismiss" aria-label="Close keyboard"><svg><use href="#close"/></svg></button>
+      <input id="entry" placeholder="Tap to type on TV" aria-label="Type on TV" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button id="submit" class="accent" aria-label="Enter"><svg><use href="#enter"/></svg></button>
+    </div>
+    <div id="toast" role="status" hidden></div>
+  </main>
+
+  <dialog aria-labelledby="title">
+    <div class="line"><h2 id="title">Controls</h2>
+      <button id="closeOptions" aria-label="Close"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="shortcuts">
+      <button data-key="previous"><svg><use href="#skip"/></svg>Previous</button>
+      <button data-key="next"><svg><use href="#skip"/></svg>Next</button>
+      <button data-key="notifications"><svg><use href="#bell"/></svg>Notifications</button>
+      <button data-key="settings"><svg><use href="#sliders"/></svg>Quick settings</button>
+      <button data-key="wake"><svg><use href="#power"/></svg>Wake</button>
+      <button data-key="sleep"><svg><use href="#power"/></svg>Sleep</button>
+      <button data-key="power"><svg><use href="#power"/></svg>Power menu</button>
+    </div>
+    <label class="line" for="speed">Pointer speed <output id="gain"></output></label>
+    <input id="speed" type="range" min="40" max="180" step="5" value="100">
+    <div class="line"><label for="haptic">Haptics</label><input id="haptic" type="checkbox" checked></div>
+    <details>
+      <summary>Gestures</summary>
+      <dl>
+        <dt>Tap</dt><dd>Click</dd>
+        <dt>Hold and move</dt><dd>Drag</dd>
+        <dt>Keep holding</dt><dd>Long press</dd>
+        <dt>Two-finger slide</dt><dd>Scroll</dd>
+        <dt>Two-finger tap</dt><dd>Back</dd>
+      </dl>
+    </details>
+    <button id="unpair">Forget this display</button>
+  </dialog>
+</body>
+</html>
