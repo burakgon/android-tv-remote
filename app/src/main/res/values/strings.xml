@@ -1,3 +1,3 @@
 <resources>
-    <string name="description">Let paired browsers control this display over your local network. Glide draws a pointer, sends taps and swipes, and switches to Glide Keyboard while connected. It does not read screen contents.</string>
+    <string name="description">Let browsers on your local network control this display. Glide keeps its address in a corner of the screen, draws a pointer, sends taps and swipes, and switches to Glide Keyboard while connected. It does not read screen contents.</string>
 </resources>

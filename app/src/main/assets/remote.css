@@ -15,7 +15,7 @@
   overscroll-behavior: none;
 }
 * { box-sizing: border-box }
-body, h1, h2, p, dl, dd { margin: 0 }
+body, h1, h2, dl, dd { margin: 0 }
 body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 [hidden] { display: none !important }
 input, button { color: inherit; font: inherit; border: none; min-width: 0 }
@@ -30,7 +30,7 @@ svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.85; strok
 .symbols { width: 0; height: 0; position: absolute }
 .accent { background: var(--lime); color: #131711; font-weight: 600 }
 .accent:active { background: #bbe668 }
-main, #pair {
+main {
   width: min(100%, 520px); margin: auto; height: 100vh; height: 100dvh; height: var(--vh, 100dvh);
   padding: calc(env(safe-area-inset-top) + var(--gap)) max(18px, env(safe-area-inset-right))
     calc(env(safe-area-inset-bottom) + var(--gap)) max(18px, env(safe-area-inset-left));
@@ -120,12 +120,6 @@ nav svg { width: 23px; height: 23px; stroke-width: 2 }
   position: absolute; bottom: 32%; background: #101113f7; z-index: 1; max-width: 85%; align-self: center;
   padding: 12px 18px; border-radius: 20px; font-size: 14px; pointer-events: none; text-align: center;
 }
-#pair { justify-content: center; text-align: center; max-width: 380px }
-form { display: grid; justify-items: center; gap: 16px }
-p { color: var(--muted); line-height: 1.5; text-wrap: balance }
-#code, form button { width: 100%; height: 58px; border-radius: 18px }
-#code { text-align: center; font-size: 26px; font-variant-numeric: tabular-nums; background: var(--key); letter-spacing: .34em; padding-left: .34em; margin-top: 10px }
-#status { font-size: 14px; min-height: 24px }
 dialog {
   width: min(480px, 100%); max-width: 100%; border: 1px solid #ffffff0f; color: inherit;
   background: #1a1c1e; border-radius: 30px 30px 0 0; padding: 20px 22px calc(24px + env(safe-area-inset-bottom));
@@ -144,10 +138,9 @@ output, dd { color: var(--muted) }
 input { accent-color: var(--lime) }
 #speed { width: 100%; height: 32px; margin: 0 0 10px }
 #haptic { width: 22px; height: 22px }
-details { margin: 12px 0; padding: 16px 0; border-block: 1px solid #ffffff14 }
+details { margin: 12px 0; padding: 16px 0 0; border-top: 1px solid #ffffff14 }
 summary { cursor: pointer }
 dl { margin-top: 14px; display: grid; grid-template-columns: 1fr auto; gap: 12px; font-size: 14px }
-#unpair { font-size: 14px; color: var(--muted); margin: auto }
 @media(max-height: 560px) {
   :root { --gap: 9px; --height: 48px }
   header { padding: 0 }

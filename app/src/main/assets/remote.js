@@ -6,10 +6,7 @@ const storage = {
   get(key) { try { return localStorage.getItem(key) } catch { return null } },
   set(key, value) { try { localStorage.setItem(key, value) } catch { /* private browser */ } }
 }
-let credential = location.hash.slice(1) || storage.get('key')
-if (location.hash) history.replaceState(null, '', location.pathname)
 let socket, online = false, retry, retryDelay = 450, toastTimer, editor, keyboardEnabled
-let device = storage.get('device') || 'Display'
 
 function toast(text) {
   clearTimeout(toastTimer)
@@ -24,58 +21,34 @@ function send(type, values = {}) {
   return true
 }
 
-function pairing(message = '') {
-  main.hidden = true
-  $('#pair').hidden = false
-  $('#status').textContent = message
-  $('#pairButton').disabled = false
-  $('#code').value = ''
-}
-
 function connect() {
   clearTimeout(retry)
-  if (!credential) return pairing()
   if (document.hidden) return
   if (socket && socket.readyState < WebSocket.CLOSING) return
   const ws = socket = new WebSocket('ws://' + location.host + '/control')
   const timeout = setTimeout(() => { if (!online) ws.close() }, 8000)
-  ws.onopen = () => ws.send(credential)
   ws.onmessage = event => {
     if (ws !== socket) return
     const state = JSON.parse(event.data)
-    if (state.key) {
+    if ('name' in state) {
       clearTimeout(timeout)
       online = true
       retryDelay = 450
-      credential = state.key
-      device = state.name
-      storage.set('key', credential)
-      storage.set('device', device)
       main.classList.add('online')
-      $('#name').textContent = device
-      $('#pair').hidden = true
-      main.hidden = false
-      $('#code').value = ''
+      $('#name').textContent = state.name
     }
     if ('editor' in state) {
       keyboardEnabled = state.keyboard
       setEditor(state.editor)
     }
   }
-  ws.onclose = event => {
+  ws.onclose = () => {
     clearTimeout(timeout)
     if (ws !== socket) return
     offline()
-    if (event.code === 4001) {
-      credential = ''
-      storage.set('key', '')
-      sheet.close()
-      pairing('Check the current code on your display.')
-    } else if (!document.hidden) {
-      $('#status').textContent = 'Waiting for the display…'
-      retry = setTimeout(connect, retryDelay)
-      retryDelay = Math.min(5000, retryDelay * 1.7)
-    }
+    if (document.hidden) return
+    retry = setTimeout(connect, retryDelay)
+    retryDelay = Math.min(5000, retryDelay * 1.7)
   }
 }
 
@@ -95,25 +68,9 @@ function disconnect() {
   socket = null
 }
 
-$('#link').onsubmit = event => {
-  event.preventDefault()
-  disconnect()
-  credential = $('#code').value.trim()
-  $('#pairButton').disabled = true
-  $('#status').textContent = 'Connecting…'
-  connect()
-}
-
-$('#unpair').onclick = () => {
-  disconnect()
-  storage.set('key', '')
-  credential = ''
-  sheet.close()
-  pairing()
-}
 document.addEventListener('visibilitychange', () => document.hidden ? disconnect() : connect())
 window.addEventListener('pagehide', disconnect)
-window.addEventListener('pageshow', () => { if (credential) connect() })
+window.addEventListener('pageshow', connect)
 window.addEventListener('online', connect)
 
 const speed = $('#speed'), haptic = $('#haptic')
@@ -242,7 +199,7 @@ for (const button of document.querySelectorAll('[data-key]')) {
 }
 window.addEventListener('blur', () => { stopRepeat(); endTouch() })
 document.addEventListener('keydown', event => {
-  if (sheet.open || main.hidden || event.target === entry) return
+  if (sheet.open || event.target === entry) return
   if (event.target.closest('button') && ['Enter', ' '].includes(event.key)) return
   const key = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'up',
     Escape: 'back', Enter: 'ok', Home: 'home', ' ': 'play' }[event.key]
@@ -322,7 +279,4 @@ function fitViewport() {
 window.visualViewport?.addEventListener('resize', fitViewport)
 fitViewport()
 mode(storage.get('mode') === 'keys')
-if (credential) {
-  main.hidden = false
-  connect()
-} else pairing()
+connect()

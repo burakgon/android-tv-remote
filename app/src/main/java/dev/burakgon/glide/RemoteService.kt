@@ -21,17 +21,18 @@ class RemoteService : AccessibilityService() {
             private set
     }
 
-    val pairing by lazy {
-        val store = getSharedPreferences("pairing", Context.MODE_PRIVATE)
-        Pairing(store.getString("key", null), android.os.SystemClock::elapsedRealtime) {
-            store.edit().putString("key", it).apply()
-        }
-    }
     private val server by lazy { RemoteServer(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val sessions = mutableSetOf<WebSocketSession>()
     private var owner: WebSocketSession? = null
     private val pointer by lazy { Pointer(this) }
+    private val badge by lazy { AddressBadge(this) }
+    private val lan by lazy {
+        LanAddress(this) { ip ->
+            address = ip?.let { "$it:$PORT" }
+            if (ready) badge.show(address)
+        }
+    }
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val hasScreenMouse by lazy {
         InputDevice.getDeviceIds().any { InputDevice.getDevice(it)?.name == "screen_mouse" }
@@ -45,16 +46,21 @@ class RemoteService : AccessibilityService() {
     val connected get() = sessions.isNotEmpty()
     var ready = false
         private set
+    var address: String? = null
+        private set
 
     override fun onServiceConnected() {
         if (instance === this) return
         instance = this
         restoreKeyboard()
+        badge.attach()
+        lan.start()
         scope.launch {
             while (isActive && !ready) {
                 try {
                     withContext(Dispatchers.IO) { server.start() }
                     ready = true
+                    badge.show(address)
                 } catch (e: Exception) {
                     android.util.Log.e("Glide", "Unable to start server", e)
                     delay(5000)
@@ -67,9 +73,13 @@ class RemoteService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        instance = null
+        if (instance === this) {
+            lan.stop()
+            badge.detach()
+            instance = null
+        }
         ready = false
-        forgetSessions(restarting = true)
+        closeSessions()
         scope.cancel()
         server.stop()
         super.onDestroy()
@@ -89,17 +99,15 @@ class RemoteService : AccessibilityService() {
         preferences.edit().remove("previous").apply()
     }
 
-    fun join(session: WebSocketSession, credential: String): Boolean {
-        val key = pairing.authenticate(credential) ?: return false
+    fun join(session: WebSocketSession) {
         if (sessions.isEmpty()) {
             pointer.attach()
             useKeyboard()
         }
         sessions.add(session)
         val name = Settings.Global.getString(contentResolver, "device_name") ?: Build.MODEL
-        session.outgoing.trySend(Frame.Text(JSONObject().put("key", key).put("name", name).toString()))
+        session.outgoing.trySend(Frame.Text(JSONObject().put("name", name).toString()))
         announce()
-        return true
     }
 
     fun leave(session: WebSocketSession) {
@@ -114,10 +122,10 @@ class RemoteService : AccessibilityService() {
         }
     }
 
-    fun forgetSessions(restarting: Boolean = false) {
+    private fun closeSessions() {
         sessions.toList().forEach {
             leave(it)
-            it.outgoing.trySend(Frame.Close(CloseReason(if (restarting) 1012 else 4001, "Disconnected")))
+            it.outgoing.trySend(Frame.Close(CloseReason(1012, "Disconnected")))
         }
     }
 

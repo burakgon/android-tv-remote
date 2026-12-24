@@ -47,21 +47,16 @@ class RemoteServer(private val service: RemoteService) {
                 }
             }
             webSocket("/control") {
+                // Any device on the network may connect. This keeps out other websites
+                // that a browser on the network has open.
                 val host = call.request.headers[HttpHeaders.Host]
                 if (!call.localClient() || call.request.headers[HttpHeaders.Origin] != "http://$host") {
                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Origin rejected"))
                     return@webSocket
                 }
-                val hello = withTimeoutOrNull(8000) { incoming.receive() } as? Frame.Text ?: return@webSocket
                 val session = this
                 try {
-                    val allowed = withContext(Dispatchers.Main) {
-                        service.join(session, hello.readText())
-                    }
-                    if (!allowed) {
-                        close(CloseReason(4001, "Pair again"))
-                        return@webSocket
-                    }
+                    withContext(Dispatchers.Main) { service.join(session) }
                     for (frame in incoming) {
                         if (frame !is Frame.Text) break
                         val message = runCatching { JSONObject(frame.readText()) }.getOrNull() ?: break

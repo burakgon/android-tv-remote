@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.ConnectivityManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -17,7 +16,6 @@ import android.view.WindowManager
 import android.widget.*
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import java.net.Inet4Address
 
 class MainActivity : Activity() {
     private val lime = Color.rgb(210, 255, 117)
@@ -55,24 +53,16 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         root.removeCallbacks(update)
-        RemoteService.instance?.pairing?.close()
         super.onPause()
-    }
-
-    private fun ip(): String? {
-        val network = getSystemService(ConnectivityManager::class.java)
-        return network.getLinkProperties(network.activeNetwork)?.linkAddresses
-            ?.map { it.address }?.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
     }
 
     private fun render() {
         val service = RemoteService.instance
-        val url = ip()?.let { "http://$it:$PORT" }
+        val url = service?.address?.let { "http://$it" }
         val enabled = service?.keyboardEnabled == true
         val ready = service?.ready == true
         val connected = service?.connected == true
-        val invite = if (ready && url != null) service?.pairing?.open() else null
-        val state = listOf(service, url, enabled, ready, connected, invite).joinToString()
+        val state = listOf(service, url, enabled, ready, connected).joinToString()
         if (lastState == state) return
         lastState = state
         root.removeAllViews()
@@ -112,45 +102,33 @@ class MainActivity : Activity() {
         when {
             service == null -> {
                 label("Set up your remote", 34, Color.WHITE, 28, true)
-                label("Turn on Glide in Accessibility to let a paired phone move the pointer and press Android buttons.", 17, muted)
+                label("Turn on Glide in Accessibility to let phones on your network move the pointer and press Android buttons.", 17, muted)
                 button("Open Accessibility") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }
             !ready -> label("Starting Glide…", 30, Color.WHITE)
             url == null -> label("Connect this display to Wi-Fi or Ethernet.", 26, Color.WHITE)
             else -> {
-                label(if (connected) "Remote connected" else "Pair your phone", 34, Color.WHITE, 26, true)
-                label(if (connected) "Press Home to start. To pair another phone, scan the code."
-                    else "Scan the QR code on the same Wi-Fi, or open this address and enter the code.", 17, muted)
-                label(url, 22, Color.WHITE, 22)
-                if (invite != null) {
-                    label(invite.pin.chunked(3).joinToString("  "), 34, lime, 4, true)
-                    val size = dp(when { large -> 330; wide -> 254; else -> 212 })
-                    root.addView(ImageView(this).apply {
-                        contentDescription = "Scan to pair"
-                        setImageBitmap(qr("$url#${invite.link}", size))
-                        background = GradientDrawable().apply {
-                            cornerRadius = dp(22).toFloat()
-                            setColor(Color.WHITE)
-                        }
-                        setPadding(dp(6), dp(6), dp(6), dp(6))
-                    }, LinearLayout.LayoutParams(size, size).apply {
-                        if (wide) marginStart = dp(40) else topMargin = dp(24)
-                    })
-                } else label("Too many attempts. Wait 30 seconds.", 16, muted)
+                label(if (connected) "Remote connected" else "Connect your phone", 34, Color.WHITE, 26, true)
+                label(if (connected) "Press Home to start. To add another phone, scan the code."
+                    else "Scan the QR code on the same Wi-Fi, or open this address in the phone’s browser.", 17, muted)
+                label(url, 26, lime, 22, true)
+                val size = dp(when { large -> 330; wide -> 254; else -> 212 })
+                root.addView(ImageView(this).apply {
+                    contentDescription = "Scan to open the remote"
+                    setImageBitmap(qr(url, size))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(22).toFloat()
+                        setColor(Color.WHITE)
+                    }
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                }, LinearLayout.LayoutParams(size, size).apply {
+                    if (wide) marginStart = dp(40) else topMargin = dp(24)
+                })
                 if (!enabled) button("Enable Glide Keyboard") {
                     startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                 }
                 if (connected && enabled) button("Test keyboard") { testKeyboard() }
-                button("Forget all phones") {
-                    AlertDialog.Builder(this).setMessage("Disconnect every phone and require a new code?")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Forget") { _, _ ->
-                            service.pairing.reset()
-                            service.forgetSessions()
-                            render()
-                        }.show()
-                }
-                label("Use only on trusted networks. Traffic is unencrypted.", 13, muted, 16)
+                label("Anyone on this network can control this display. Traffic is unencrypted.", 13, muted, 16)
             }
         }
     }

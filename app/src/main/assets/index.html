@@ -33,17 +33,7 @@
     <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0q0 4 2 7H3q2-3 2-7M10 20q2 3 4 0"/></symbol>
     <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></symbol>
   </svg>
-  <section id="pair" hidden>
-    <form id="link">
-      <img src="icon.svg" width="68" height="68" alt="">
-      <h1>Pair with Glide</h1>
-      <p>Open Glide on your display and enter the six-digit code.</p>
-      <input id="code" aria-label="Pairing code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required placeholder="000000">
-      <button class="accent" id="pairButton">Connect</button>
-      <p id="status" role="status"></p>
-    </form>
-  </section>
-  <main hidden>
+  <main>
     <header>
       <div class="brand">
         <h1>Glide</h1>
@@ -123,7 +113,6 @@
         <dt>Two-finger tap</dt><dd>Back</dd>
       </dl>
     </details>
-    <button id="unpair">Forget this display</button>
   </dialog>
 </body>
 </html>

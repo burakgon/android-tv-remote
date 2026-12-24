@@ -17,4 +17,4 @@ case ":$existing:" in
     *) adb shell settings put secure enabled_accessibility_services "$existing:$service" ;;
 esac
 adb shell settings put secure accessibility_enabled 1
-echo "Open Glide on the display and scan the QR code."
+echo "Open the address in the corner of the display on your phone."
