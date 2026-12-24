@@ -83,6 +83,8 @@ The default install command uses the debug APK. A debug build cannot update a re
 
 The Android app is written in Kotlin. The Ktor server and WebSocket endpoint live in `RemoteServer.kt`. `RemoteService.kt` manages browser sessions, the pointer, the address label and the input method. The standalone browser UI and touch gesture recognizer are in [assets](app/src/main/assets).
 
-### Check taps on a device
+### Check a pointer change on a device
 
-Before releasing a change to the pointer or the address label, test a tap in **another app** with the cursor visible, then one directly on the label. Android can accept touches inside Glide and block them over other apps. [The device test](tests/android-tap.mjs) uses a search field in Android Settings. It requires a test display with a search box on the Display settings page and Glide Keyboard enabled. See the file header for setup.
+Before releasing a change to the pointer or the address label, test a tap in **another app** with the cursor visible, then one directly on the label. Android can accept touches inside Glide and block them over other apps. [The tap test](tests/android-tap.mjs) uses a search field in Android Settings. It requires a test display with a search box on the Display settings page and Glide Keyboard enabled.
+
+[The lag test](tests/android-lag.mjs) sends moves as fast as a 120 Hz phone and fails if the pointer falls behind. Run it on the display with the highest resolution you have, because an emulator or a small screen can hide the problem. See the file headers for setup.

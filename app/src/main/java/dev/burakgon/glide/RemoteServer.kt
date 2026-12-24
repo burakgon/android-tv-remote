@@ -56,11 +56,16 @@ class RemoteServer(private val service: RemoteService) {
                 }
                 val session = this
                 try {
-                    withContext(Dispatchers.Main) { service.join(session) }
-                    for (frame in incoming) {
-                        if (frame !is Frame.Text) break
-                        val message = runCatching { JSONObject(frame.readText()) }.getOrNull() ?: break
-                        withContext(Dispatchers.Main) { service.handle(session, message) }
+                    // Stay on the main thread, so that everything received while it was busy is
+                    // handled at once. Switching to it for each message allows one per frame,
+                    // and a phone sends more than that.
+                    withContext(Dispatchers.Main) {
+                        service.join(session)
+                        for (frame in incoming) {
+                            if (frame !is Frame.Text) break
+                            val message = runCatching { JSONObject(frame.readText()) }.getOrNull() ?: break
+                            service.handle(session, message)
+                        }
                     }
                 } finally {
                     withContext(NonCancellable + Dispatchers.Main) { service.leave(session) }

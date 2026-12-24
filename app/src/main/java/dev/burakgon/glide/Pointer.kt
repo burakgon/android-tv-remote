@@ -3,27 +3,33 @@ package dev.burakgon.glide
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.accessibilityservice.GestureDescription.StrokeDescription
+import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.graphics.*
+import android.os.Build
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * One non-touchable accessibility window. A separate SurfaceControl above it can
- * cause Android to reject touches to other apps as occluded, even for a tiny cursor.
+ * One small non-touchable accessibility window that moves with the pointer.
+ * A full-screen window would be redrawn at panel size for every move, which is too
+ * slow on a 4K display. A separate SurfaceControl can cause Android to reject touches
+ * to other apps as occluded, even for a tiny cursor.
  */
 @Suppress("ViewConstructor") // Created by RemoteService, never inflated.
-class Pointer(private val service: AccessibilityService) : FrameLayout(service) {
+class Pointer(private val service: AccessibilityService) : View(service) {
     private val windows = service.getSystemService(WindowManager::class.java)
     private val arrow = Path().apply {
         moveTo(0f, 0f); lineTo(6f, 25f); lineTo(12f, 16f); lineTo(23f, 15f); close()
     }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+    private var attached = false
+    private var screen = Rect()
     private var targetX = 0f
     private var targetY = 0f
     private var previewX = 0f
@@ -33,55 +39,82 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
     private var visible = false
     private var scale = 1f
     private var radius = 0
+    private var paintedVisible = false
     private var paintedDrag = false
     private var animatingTap = false
-    // Translating a child View reuses its display list for ordinary motion.
-    private val glyph = object : View(service) {
-        override fun onDraw(canvas: Canvas) {
-            canvas.translate(radius.toFloat(), radius.toFloat())
-            drawGlyph(canvas, SystemClock.uptimeMillis() - lastTap)
+
+    @SuppressLint("RtlHardcoded") // Gesture coordinates always start at the physical top-left.
+    private val place = WindowManager.LayoutParams(
+        1, 1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            // The tip reaches the edges, so the window has to extend past them.
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        gravity = Gravity.TOP or Gravity.LEFT
+        fitInsetsTypes = 0
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        title = "Glide pointer"
+        // Android would otherwise animate every move and the pointer would trail behind.
+        if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
+        else runCatching {
+            // PRIVATE_FLAG_NO_MOVE_ANIMATION, before the method above made it public.
+            val flags = WindowManager.LayoutParams::class.java.getField("privateFlags")
+            flags.setInt(this, flags.getInt(this) or 0x40)
         }
-    }.apply {
-        visibility = INVISIBLE
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     init {
-        // Gesture coordinates always start at the physical top-left.
-        layoutDirection = LAYOUT_DIRECTION_LTR
-        addView(glyph, LayoutParams(1, 1, Gravity.TOP or Gravity.START))
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     private val animate = Runnable { update() }
     private val fade = Runnable { update() }
 
     fun attach() {
-        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-        windows.addView(this, WindowManager.LayoutParams(
-            -1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "Glide pointer"
-        })
+        fit()
+        windows.addView(this, place)
+        attached = true
     }
 
     fun detach() {
         release()
         hide()
+        attached = false
         windows.removeViewImmediate(this)
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        targetX = w / 2f
-        targetY = h / 2f
-        scale = (max(w, h) / 1100f).coerceAtLeast(1f)
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fit()
+    }
+
+    /** Follows the size of the screen, which changes when it rotates. */
+    private fun fit() {
+        val bounds = windows.maximumWindowMetrics.bounds
+        if (bounds == screen) return
+        screen = bounds
+        targetX = screen.width() / 2f
+        targetY = screen.height() / 2f
+        scale = (max(screen.width(), screen.height()) / 1100f).coerceAtLeast(1f)
         radius = ceil(34 * scale).toInt()
-        glyph.layoutParams = LayoutParams(radius * 2, radius * 2, Gravity.TOP or Gravity.START)
-        glyph.invalidate()
-        if (visible) update()
+        place.width = radius * 2
+        place.height = radius * 2
+        follow()
+    }
+
+    private fun follow() {
+        place.x = (targetX + previewX).roundToInt() - radius
+        place.y = (targetY + previewY).roundToInt() - radius
+        if (attached) windows.updateViewLayout(this, place)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (!visible) return
+        canvas.translate(radius.toFloat(), radius.toFloat())
+        drawGlyph(canvas, SystemClock.uptimeMillis() - lastTap)
     }
 
     private fun show(offsetX: Float = 0f, offsetY: Float = 0f) {
@@ -113,16 +146,16 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
             if (age < 300 || (!dragging && remaining <= 250)) postOnAnimation(animate)
             else if (!dragging) postDelayed(fade, remaining - 249)
         }
-        glyph.visibility = if (visible) VISIBLE else INVISIBLE
-        if (!visible) return
-        glyph.translationX = targetX + previewX - radius
-        glyph.translationY = targetY + previewY - radius
-        glyph.alpha = alpha
-        if (paintedDrag != dragging || age < 300 || animatingTap) {
-            glyph.invalidate()
+        // Ordinary motion only moves the window. Its picture stays the same.
+        if (paintedVisible != visible || paintedDrag != dragging || age < 300 || animatingTap) {
+            invalidate()
+            paintedVisible = visible
             paintedDrag = dragging
             animatingTap = age < 300
         }
+        if (!visible) return
+        this.alpha = alpha
+        follow()
     }
 
     private fun drawGlyph(canvas: Canvas, age: Long) {
@@ -145,13 +178,12 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
     }
 
     fun move(dx: Float, dy: Float, preview: Boolean) {
-        if (width <= 0 || height <= 0) return
-        val factor = max(width, height) / 390f
+        val factor = max(screen.width(), screen.height()) / 390f
         // The finger may still lift as a tap. Show its displacement without
         // moving the tap target until the phone confirms a swipe.
         if (preview) return show(dx * factor, dy * factor)
-        targetX = (targetX + dx * factor).coerceIn(0f, width - 1f)
-        targetY = (targetY + dy * factor).coerceIn(0f, height - 1f)
+        targetX = (targetX + dx * factor).coerceIn(0f, screen.width() - 1f)
+        targetY = (targetY + dy * factor).coerceIn(0f, screen.height() - 1f)
         show()
         if (dragging) pump()
     }
@@ -168,7 +200,7 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
     private val taps = ArrayDeque<PointF>()
 
     fun click() {
-        if (width == 0 || taps.size >= 4) return
+        if (taps.size >= 4) return
         lastTap = SystemClock.uptimeMillis()
         show()
         taps.addLast(PointF(targetX, targetY))
@@ -182,10 +214,9 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
     }
 
     fun scroll(dx: Float, dy: Float) {
-        if (width == 0) return
         scrolling = true
-        scrollX += dx * height / 430f
-        scrollY += dy * height / 430f
+        scrollX += dx * screen.height() / 430f
+        scrollY += dy * screen.height() / 430f
         show()
         pump()
     }
@@ -202,7 +233,7 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
     // Android cancels a gesture if another is dispatched mid-flight. Coalesce movement
     // until completion, then continue from the exact endpoint of the previous stroke.
     private fun pump() {
-        if (busy || width == 0 || height == 0) return
+        if (busy) return
         val previous = stroke
         val tap = if (previous == null) taps.removeFirstOrNull() else null
         if (previous == null) {
@@ -228,8 +259,8 @@ class Pointer(private val service: AccessibilityService) : FrameLayout(service) 
             isScroll -> {
                 val x = strokeX + scrollX
                 val y = strokeY + scrollY
-                strokeX = x.coerceIn(0f, width - 1f)
-                strokeY = y.coerceIn(0f, height - 1f)
+                strokeX = x.coerceIn(0f, screen.width() - 1f)
+                strokeY = y.coerceIn(0f, screen.height() - 1f)
                 scrollX = 0f
                 scrollY = 0f
                 more = scrolling && x == strokeX && y == strokeY
